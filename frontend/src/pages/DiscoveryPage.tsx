@@ -23,7 +23,7 @@ const KEYWORD_EXAMPLES = [
   "Private Colleges",
 ];
 
-const MAX_RESULTS = [100, 500, 1000, 5000, 10000];
+const MAX_RESULTS = [100, 500, 1000, 5000, 10000, 25000, 50000, 100000];
 const CONCURRENCY = [5, 10, 20, 50, 100];
 
 export function DiscoveryPage() {

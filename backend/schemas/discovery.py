@@ -13,7 +13,7 @@ class DiscoveryCreate(BaseModel):
     district: Optional[str] = None
     city: Optional[str] = None
     keywords: str = Field(..., min_length=1, max_length=500)
-    max_results: int = Field(default=100, ge=1, le=10000)
+    max_results: int = Field(default=100, ge=1, le=100000)
     concurrency: int = Field(default=10, ge=1, le=100)
     config: Optional[dict[str, Any]] = None
 
