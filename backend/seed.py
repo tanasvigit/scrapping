@@ -107,9 +107,11 @@ async def seed() -> None:
             session.add(admin)
             print("Created admin: admin@educationleads.in / Admin@12345")
 
+        # Create a Manager demo user as well
         for email, name, role, password in [
             ("operator@educationleads.in", "Lead Operator", UserRole.OPERATOR, "Operator@123"),
             ("viewer@educationleads.in", "Lead Viewer", UserRole.VIEWER, "Viewer@123"),
+            ("manager@educationleads.in", "Lead Manager", UserRole.MANAGER, "Manager@123"),
         ]:
             existing = (
                 await session.execute(select(User).where(User.email == email))

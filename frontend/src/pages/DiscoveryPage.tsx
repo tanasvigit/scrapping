@@ -45,7 +45,9 @@ export function DiscoveryPage() {
     mutationFn: () => discoveriesApi.create(form),
     onSuccess: (job) => {
       setLastJobId(job.id);
-      toast.success("Discovery job created (engine pending next phase)");
+      toast.success("Discovery job started", {
+        description: `Job #${job.id} is queued. You will get a success popup when scraping finishes.`,
+      });
       queryClient.invalidateQueries({ queryKey: ["discoveries"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
@@ -206,9 +208,10 @@ export function DiscoveryPage() {
             </div>
 
             <p className="text-xs text-muted-foreground">
-              Jobs are queued to Redis workers. Google Maps discovery runs first, then official
-              website enrichment (contact / about / admissions). Progress checkpoints enable
-              pause, resume, and recovery after interruption.
+              Jobs are queued to Redis workers. While a job is running you will see{" "}
+              <span className="font-medium text-foreground">Scraping is in progress</span> at the
+              top of every page. Google Maps discovery runs first, then website enrichment.
+              Progress checkpoints enable pause, resume, and recovery after interruption.
             </p>
           </CardContent>
         </Card>

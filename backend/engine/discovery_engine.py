@@ -163,9 +163,40 @@ class DiscoveryEngine:
         await self.checkpoint_store.save(checkpoint)
         await self._sync_job_progress(job_id, checkpoint, progress=100)
         await self._mark_status(job_id, JobStatus.COMPLETED.value)
+
+        job_name = f"#{job_id}"
+        async with self.session_factory() as session:
+            job = await session.get(DiscoveryJob, job_id)
+            if job and job.name:
+                job_name = job.name
+
+        success_msg = (
+            f"Scraping completed successfully for '{job_name}'. "
+            f"Discovered {checkpoint.discovered} leads, saved {checkpoint.saved}, "
+            f"enriched {checkpoint.enriched}."
+        )
         await self._log(
             job_id,
-            f"Job completed. saved={checkpoint.saved} discovered={checkpoint.discovered}",
+            success_msg,
+            level="info",
+            details={
+                "event": "scraping_completed",
+                "discovered": checkpoint.discovered,
+                "saved": checkpoint.saved,
+                "enriched": checkpoint.enriched,
+                "failed": checkpoint.failed,
+            },
+        )
+        await self._notify_completion(
+            job_id,
+            title="Scraping completed successfully",
+            message=success_msg,
+            meta={
+                "job_id": job_id,
+                "discovered": checkpoint.discovered,
+                "saved": checkpoint.saved,
+                "enriched": checkpoint.enriched,
+            },
         )
 
     def _build_queries(self, job: DiscoveryJob) -> list[SearchQuery]:
@@ -311,6 +342,29 @@ class DiscoveryEngine:
                 if status == JobStatus.COMPLETED.value:
                     job.progress = 100
             await session.commit()
+
+    async def _notify_completion(
+        self,
+        job_id: int,
+        *,
+        title: str,
+        message: str,
+        meta: dict | None = None,
+    ) -> None:
+        try:
+            from services.enterprise_service import NotificationService
+
+            async with self.session_factory() as session:
+                await NotificationService(session).create(
+                    title=title,
+                    message=message,
+                    type="scraping",
+                    severity="success",
+                    meta=meta,
+                )
+                await session.commit()
+        except Exception:
+            logger.exception("Failed to create scraping completion notification")
 
     async def _log(
         self,

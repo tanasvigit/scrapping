@@ -9,6 +9,7 @@ from database.base import Base, TimestampMixin
 
 class UserRole(str, enum.Enum):
     ADMIN = "admin"
+    MANAGER = "manager"
     OPERATOR = "operator"
     VIEWER = "viewer"
 

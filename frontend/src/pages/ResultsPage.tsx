@@ -7,7 +7,7 @@ import {
   type ColumnDef,
   type RowSelectionState,
 } from "@tanstack/react-table";
-import { ChevronDown, ChevronRight, ExternalLink, Search, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink, RefreshCw, Search, Trash2, Download } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, statusBadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageLoader } from "@/components/ui/spinner";
-import { resultsApi } from "@/services";
+import { exportApi, resultsApi } from "@/services";
 import { getErrorMessage } from "@/services/api";
 import { useAuthStore } from "@/store/auth";
 import { INDIAN_STATES } from "@/utils/cn";
@@ -29,6 +29,9 @@ export function ResultsPage() {
   const [state, setState] = useState("");
   const [institutionType, setInstitutionType] = useState("");
   const [status, setStatus] = useState("");
+  const [hasEmail, setHasEmail] = useState("");
+  const [hasPhone, setHasPhone] = useState("");
+  const [hasWebsite, setHasWebsite] = useState("");
   const [page, setPage] = useState(1);
   const [sortBy, setSortBy] = useState("created_at");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
@@ -45,13 +48,16 @@ export function ResultsPage() {
   };
 
   const { data, isLoading } = useQuery({
-    queryKey: ["results", debounced, state, institutionType, status, page, sortBy, sortOrder],
+    queryKey: ["results", debounced, state, institutionType, status, hasEmail, hasPhone, hasWebsite, page, sortBy, sortOrder],
     queryFn: () =>
       resultsApi.list({
         search: debounced || undefined,
         state: state || undefined,
         institution_type: institutionType || undefined,
         status: status || undefined,
+        has_email: hasEmail === "" ? undefined : hasEmail === "true",
+        has_phone: hasPhone === "" ? undefined : hasPhone === "true",
+        has_website: hasWebsite === "" ? undefined : hasWebsite === "true",
         page,
         page_size: 25,
         sort_by: sortBy,
@@ -67,6 +73,34 @@ export function ResultsPage() {
       queryClient.invalidateQueries({ queryKey: ["results"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const bulkRevalidate = useMutation({
+    mutationFn: (ids: number[]) => resultsApi.bulkRevalidate(ids, "full"),
+    onSuccess: () => {
+      toast.success("Bulk revalidation finished");
+      queryClient.invalidateQueries({ queryKey: ["results"] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const bulkExport = useMutation({
+    mutationFn: (ids: number[]) => exportApi.create({ format: "xlsx", ids }),
+    onSuccess: async (job) => {
+      toast.success(`Exported ${job.row_count} selected rows`);
+      try {
+        await exportApi.download(job.id, job.format);
+      } catch (err) {
+        toast.error(getErrorMessage(err));
+      }
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const bulkCrawl = useMutation({
+    mutationFn: (ids: number[]) => resultsApi.bulkCrawl(ids),
+    onSuccess: () => toast.success("Website crawls enqueued"),
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
@@ -167,25 +201,31 @@ export function ResultsPage() {
         description="Search, filter, and manage discovered educational institutions"
         actions={
           canOperate && selectedIds.length > 0 ? (
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => bulkDelete.mutate(selectedIds)}
-            >
-              <Trash2 className="h-4 w-4" />
-              Delete ({selectedIds.length})
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={() => bulkExport.mutate(selectedIds)}>
+                <Download className="h-4 w-4" /> Export
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => bulkRevalidate.mutate(selectedIds)}>
+                <RefreshCw className="h-4 w-4" /> Revalidate
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => bulkCrawl.mutate(selectedIds)}>
+                Crawl Sites
+              </Button>
+              <Button size="sm" variant="destructive" onClick={() => bulkDelete.mutate(selectedIds)}>
+                <Trash2 className="h-4 w-4" /> Delete ({selectedIds.length})
+              </Button>
+            </div>
           ) : undefined
         }
       />
 
       <Card className="mb-4">
-        <CardContent className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-5">
+        <CardContent className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
           <div className="relative xl:col-span-2">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               className="pl-9"
-              placeholder="Search name, email, phone, city…"
+              placeholder="Search name, email, phone, city, website…"
               value={search}
               onChange={(e) => onSearch(e.target.value)}
             />
@@ -210,6 +250,21 @@ export function ResultsPage() {
             <option value="verified">Verified</option>
             <option value="invalid">Invalid</option>
             <option value="duplicate">Duplicate</option>
+          </Select>
+          <Select value={hasEmail} onChange={(e) => { setHasEmail(e.target.value); setPage(1); }}>
+            <option value="">Email: any</option>
+            <option value="true">Has email</option>
+            <option value="false">No email</option>
+          </Select>
+          <Select value={hasPhone} onChange={(e) => { setHasPhone(e.target.value); setPage(1); }}>
+            <option value="">Phone: any</option>
+            <option value="true">Has phone</option>
+            <option value="false">No phone</option>
+          </Select>
+          <Select value={hasWebsite} onChange={(e) => { setHasWebsite(e.target.value); setPage(1); }}>
+            <option value="">Website: any</option>
+            <option value="true">Has website</option>
+            <option value="false">No website</option>
           </Select>
         </CardContent>
       </Card>

@@ -1,6 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import {
+  Activity,
   BarChart3,
   Briefcase,
   ChevronLeft,
@@ -15,18 +16,22 @@ import {
   Sun,
   Table2,
   LogOut,
+  Bell,
 } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { useAuthStore } from "@/store/auth";
 import { Button } from "@/components/ui/button";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { notificationsApi } from "@/services";
 
 const navItems = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/discovery", label: "Lead Discovery", icon: Radar },
   { to: "/jobs", label: "Scraping Jobs", icon: Briefcase },
   { to: "/results", label: "Results", icon: Table2 },
-  { to: "/export", label: "Export", icon: Download },
+  { to: "/export", label: "Export / Import", icon: Download },
   { to: "/analytics", label: "Analytics", icon: BarChart3 },
+  { to: "/monitoring", label: "Monitoring", icon: Activity },
   { to: "/settings", label: "Settings", icon: Settings },
   { to: "/logs", label: "Logs", icon: ScrollText },
 ];
@@ -97,6 +102,7 @@ export function Sidebar() {
       </nav>
 
       <div className="space-y-2 border-t border-white/5 p-3">
+        <NotificationBell collapsed={collapsed} />
         {!collapsed && user && (
           <div className="rounded-lg bg-sidebar-muted px-3 py-2">
             <p className="truncate text-sm font-medium">{user.full_name}</p>
@@ -144,5 +150,41 @@ export function Sidebar() {
         </div>
       </div>
     </aside>
+  );
+}
+
+function NotificationBell({ collapsed }: { collapsed: boolean }) {
+  const queryClient = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ["notifications"],
+    queryFn: () => notificationsApi.list(true),
+    refetchInterval: 20_000,
+  });
+  const mark = useMutation({
+    mutationFn: (id: number) => notificationsApi.markRead(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+  const items = data?.items ?? [];
+  const count = items.length;
+
+  return (
+    <div className={cn("rounded-lg", collapsed ? "px-1" : "px-2")}>
+      <div className="mb-1 flex items-center gap-2 text-xs text-sidebar-foreground/70">
+        <Bell className="h-3.5 w-3.5" />
+        {!collapsed && <span>Alerts {count > 0 ? `(${count})` : ""}</span>}
+      </div>
+      {!collapsed &&
+        items.slice(0, 3).map((n) => (
+          <button
+            key={n.id}
+            type="button"
+            className="mb-1 w-full rounded bg-sidebar-muted px-2 py-1.5 text-left text-[11px] hover:bg-sidebar-muted/80"
+            onClick={() => mark.mutate(n.id)}
+          >
+            <p className="font-medium text-sidebar-foreground">{n.title}</p>
+            <p className="truncate text-sidebar-foreground/60">{n.message}</p>
+          </button>
+        ))}
+    </div>
   );
 }

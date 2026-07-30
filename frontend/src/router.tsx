@@ -15,6 +15,7 @@ import { ExportPage } from "@/pages/ExportPage";
 import { AnalyticsPage } from "@/pages/AnalyticsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { LogsPage } from "@/pages/LogsPage";
+import { MonitoringPage } from "@/pages/MonitoringPage";
 import { useAuthStore } from "@/store/auth";
 
 function requireAuth() {
@@ -95,6 +96,12 @@ const analyticsRoute = createRoute({
   component: AnalyticsPage,
 });
 
+const monitoringRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/monitoring",
+  component: MonitoringPage,
+});
+
 const settingsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/settings",
@@ -117,6 +124,7 @@ const routeTree = rootRoute.addChildren([
     resultsRoute,
     exportRoute,
     analyticsRoute,
+    monitoringRoute,
     settingsRoute,
     logsRoute,
   ]),

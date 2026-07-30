@@ -152,6 +152,7 @@ export function SettingsPage() {
                   onChange={(e) => setNewUser((u) => ({ ...u, role: e.target.value }))}
                 >
                   <option value="admin">Admin</option>
+                  <option value="manager">Manager</option>
                   <option value="operator">Operator</option>
                   <option value="viewer">Viewer</option>
                 </Select>

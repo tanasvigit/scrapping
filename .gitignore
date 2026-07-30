@@ -9,6 +9,7 @@ venv/
 .mypy_cache/
 backend/logs/
 backend/exports/
+backend/backups/
 *.log
 
 # Node
@@ -23,5 +24,6 @@ frontend/.env.local
 .DS_Store
 Thumbs.db
 
-# Docker
+# Docker / local data
 pgdata/
+*.sql

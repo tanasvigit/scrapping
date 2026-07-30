@@ -1,65 +1,50 @@
 # Education Lead Discovery Platform
 
-Enterprise-grade platform for discovering, enriching, validating, and managing educational institution leads across India — built on a **category-agnostic discovery engine** so future verticals (hospitals, hotels, restaurants, etc.) can reuse the same infrastructure.
+Enterprise SaaS for discovering, validating, and exporting 100,000+ educational institutions across India.
 
-## Stack
-
-| Layer | Technology |
-|-------|------------|
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Router/Query/Table, Framer Motion |
-| Backend | FastAPI, Python 3.12+, Pydantic, JWT |
-| Discovery | Playwright (Google Maps), aiohttp + BeautifulSoup (website enrichment) |
-| Database | PostgreSQL 16 + SQLAlchemy 2 (async) + Alembic |
-| Queue / Cache | Redis |
-| Docs | Swagger / OpenAPI at `/docs` |
-
-## Architecture
-
-```
-DiscoveryEngine
-    ├── BusinessAdapter (Education today; Hotel/Hospital tomorrow)
-    ├── LocationEngine (India → State → District → City)
-    ├── SearchQueryGenerator
-    ├── GoogleMapsScraper (primary discovery)
-    ├── WebsiteEnrichmentScraper (official site enrichment)
-    ├── LeadDeduplicator + merge
-    ├── CheckpointStore (Redis)
-    └── RedisQueue → WorkerManager (N concurrent workers)
-```
-
-**Priority:** Google Maps → Official website → Contact / About / Admissions → public directories (adapter-ready).
-
-## Project Structure
+## Repository layout
 
 ```
 scrapping/
-├── backend/
-│   ├── engine/           # Generic discovery orchestrator
-│   │   ├── adapters/     # EducationAdapter (+ registry for future)
-│   │   ├── location/     # India location hierarchy
-│   │   ├── search/       # Query generator
-│   │   ├── queue/        # Redis job queue + control signals
-│   │   ├── rate_limit/   # Adaptive throttling
-│   │   ├── checkpoint/   # Resume-after-interruption
-│   │   ├── dedupe/       # Multi-key dedupe + merge
-│   │   └── discovery_engine.py
-│   ├── scrapers/
-│   │   ├── google_maps.py
-│   │   ├── website_enricher.py
-│   │   ├── extractors/   # Email / phone
-│   │   ├── parsers/      # Contact/about/admission link discovery
-│   │   └── validators/   # Normalize + primary field selection
-│   ├── workers/runner.py # Concurrent worker process
-│   ├── api/ services/ models/ ...
-├── frontend/
-└── docker-compose.yml    # postgres + redis + api + worker
+├── backend/                 # FastAPI API, engine, scrapers, workers
+├── frontend/                # React + Vite SPA
+├── docs/                    # Guides
+├── deploy/                  # Production compose, nginx, env example
+│   ├── docker-compose.prod.yml
+│   ├── nginx/
+│   └── .env.example
+├── scripts/                 # Dev helpers (PowerShell + bash)
+├── docker-compose.yml       # Local development stack
+├── .gitignore
+└── README.md
 ```
 
-## Quick Start
+## Documentation
+
+- [Installation](docs/INSTALLATION.md)
+- [Configuration](docs/CONFIGURATION.md)
+- [Deployment](docs/DEPLOYMENT.md)
+- [Developer Guide](docs/DEVELOPER.md)
+- [Database Schema](docs/DATABASE.md)
+- API Swagger: http://localhost:8000/docs
+
+## Development
 
 ```bash
+# Start infrastructure + API + workers
 docker compose up -d --build
-cd frontend && npm install && npm run dev
+
+# Or via helper scripts
+.\scripts\dev.ps1 up          # Windows
+./scripts/dev.sh up           # macOS / Linux / Git Bash
+
+# Frontend (separate terminal)
+cd frontend
+npm install
+npm run dev
+
+# Or
+.\scripts\dev.ps1 frontend
 ```
 
 | Service | URL |
@@ -68,32 +53,15 @@ cd frontend && npm install && npm run dev
 | API | http://localhost:8000/api/v1 |
 | Swagger | http://localhost:8000/docs |
 
-Demo login: `admin@educationleads.in` / `Admin@12345`
+Login: `admin@educationleads.in` / `Admin@12345`
 
-### Worker concurrency
+## Production
 
-Set `DEFAULT_CONCURRENCY` on the `worker` service (5 / 10 / 20 / 50 / 100). Each slot is an independent async worker loop consuming the Redis discovery queue.
+```bash
+cp deploy/.env.example .env   # set JWT_SECRET_KEY + DB password
+docker compose -f deploy/docker-compose.prod.yml --env-file .env up -d --build
+```
 
-## Discovery flow
+## Modules
 
-1. **Create job** from Lead Discovery UI → API persists + enqueues to Redis  
-2. **Worker** dequeues → generates location × keyword queries  
-3. **Google Maps** (Playwright) discovers places (name, maps URL, website, phone, address, GPS, rating)  
-4. **Website enrichment** crawls homepage / contact / about / admissions / sitemap (respects robots.txt)  
-5. **Validate + select** primary email/phone; merge arrays  
-6. **Dedupe** on maps URL / website / email / phone / name+city; merge never duplicates  
-7. **Checkpoint** after each query — pause / resume / stop / crash recovery  
-
-Polite behaviour: random + adaptive delays, retry with exponential backoff, CAPTCHA detection (skip + log, no bypass), robots.txt respect.
-
-## Extending to a new category
-
-1. Implement `BusinessAdapter` (types, search templates, classify, normalize)  
-2. Register in `ADAPTER_REGISTRY`  
-3. Pass `config.category` on job create  
-
-No changes required to queue, workers, Maps scraper, or enrichment pipeline.
-
-## Compliance
-
-Scrapers collect **publicly available** data only, use polite rates, honour robots.txt when enabled, and **do not** bypass CAPTCHAs, logins, or access controls.
+Dashboard · Lead Discovery · Scraping Jobs · Results · Export/Import · Analytics · Monitoring · Settings · Logs · Notifications

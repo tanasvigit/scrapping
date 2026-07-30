@@ -1,4 +1,4 @@
-"""Ensure schema columns exist for iterative local development."""
+"""Ensure schema evolves safely for local/dev Docker without full alembic runs."""
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -14,6 +14,13 @@ async def ensure_discovery_job_columns(engine: AsyncEngine) -> None:
         "ALTER TABLE discovery_jobs ADD COLUMN IF NOT EXISTS current_query VARCHAR(500)",
         "ALTER TABLE discovery_jobs ADD COLUMN IF NOT EXISTS current_institution VARCHAR(500)",
         "ALTER TABLE discovery_jobs ADD COLUMN IF NOT EXISTS checkpoint JSONB",
+        # Add manager role to existing enum (Postgres)
+        """
+        DO $$ BEGIN
+            ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'manager';
+        EXCEPTION WHEN duplicate_object THEN null;
+        END $$;
+        """,
     ]
     async with engine.begin() as conn:
         for stmt in statements:

@@ -1,29 +1,31 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Download, Upload } from "lucide-react";
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
-import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label, Select } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
-import { exportApi } from "@/services";
+import { exportApi, importApi } from "@/services";
 import { getErrorMessage } from "@/services/api";
 import { useAuthStore } from "@/store/auth";
 import { INDIAN_STATES } from "@/utils/cn";
 
 export function ExportPage() {
-  const canOperate = useAuthStore((s) => s.hasRole("operator", "admin"));
+  const canOperate = useAuthStore((s) => s.hasRole("operator", "admin", "manager"));
+  const queryClient = useQueryClient();
   const [format, setFormat] = useState("csv");
   const [state, setState] = useState("");
   const [institutionType, setInstitutionType] = useState("");
   const [status, setStatus] = useState("");
-  const [lastExport, setLastExport] = useState<{
-    id: number;
-    row_count: number;
-    file_path?: string | null;
-  } | null>(null);
+  const [file, setFile] = useState<File | null>(null);
 
-  const mutation = useMutation({
+  const exports = useQuery({
+    queryKey: ["exports"],
+    queryFn: exportApi.list,
+  });
+
+  const exportMutation = useMutation({
     mutationFn: () =>
       exportApi.create({
         format,
@@ -33,9 +35,26 @@ export function ExportPage() {
           ...(status ? { status } : {}),
         },
       }),
-    onSuccess: (job) => {
-      setLastExport(job);
+    onSuccess: async (job) => {
       toast.success(`Export ready · ${job.row_count} rows`);
+      queryClient.invalidateQueries({ queryKey: ["exports"] });
+      try {
+        await exportApi.download(job.id, job.format);
+      } catch (err) {
+        toast.error(getErrorMessage(err));
+      }
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const importMutation = useMutation({
+    mutationFn: () => {
+      if (!file) throw new Error("Choose a file");
+      return importApi.upload(file);
+    },
+    onSuccess: (r) => {
+      toast.success(`Import done · created ${r.created}, merged ${r.merged}`);
+      setFile(null);
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
@@ -43,73 +62,98 @@ export function ExportPage() {
   return (
     <div>
       <PageHeader
-        title="Export"
-        description="Export verified institutional leads to CSV, JSON, or spreadsheet formats"
+        title="Export & Import"
+        description="Move 100,000+ records with CSV, Excel, or JSON — duplicates merge automatically"
       />
-      <Card className="max-w-2xl">
-        <CardHeader>
-          <CardTitle>Export Configuration</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label>Format</Label>
-            <Select value={format} onChange={(e) => setFormat(e.target.value)}>
-              <option value="csv">CSV</option>
-              <option value="json">JSON</option>
-              <option value="xlsx">XLSX (CSV-compatible foundation)</option>
-            </Select>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Download className="h-4 w-4" /> Export
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label>State</Label>
+              <Label>Format</Label>
+              <Select value={format} onChange={(e) => setFormat(e.target.value)}>
+                <option value="csv">CSV</option>
+                <option value="json">JSON</option>
+                <option value="xlsx">Excel (.xlsx)</option>
+              </Select>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
               <Select value={state} onChange={(e) => setState(e.target.value)}>
-                <option value="">All</option>
+                <option value="">All states</option>
                 {INDIAN_STATES.map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}
               </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Type</Label>
               <Select value={institutionType} onChange={(e) => setInstitutionType(e.target.value)}>
-                <option value="">All</option>
+                <option value="">All types</option>
                 <option value="school">School</option>
                 <option value="college">College</option>
                 <option value="university">University</option>
               </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Status</Label>
               <Select value={status} onChange={(e) => setStatus(e.target.value)}>
-                <option value="">All</option>
+                <option value="">All statuses</option>
                 <option value="new">New</option>
                 <option value="enriched">Enriched</option>
                 <option value="verified">Verified</option>
               </Select>
             </div>
-          </div>
-          <Button
-            disabled={!canOperate || mutation.isPending}
-            onClick={() => mutation.mutate()}
-          >
-            <Download className="h-4 w-4" />
-            {mutation.isPending ? "Exporting…" : "Generate Export"}
-          </Button>
-          {lastExport && (
-            <div className="rounded-lg border border-border bg-muted/40 p-4 text-sm">
-              <p>
-                Export #{lastExport.id} completed with{" "}
-                <strong>{lastExport.row_count}</strong> rows.
-              </p>
-              {lastExport.file_path && (
-                <p className="mt-1 break-all text-muted-foreground">
-                  Saved to: {lastExport.file_path}
-                </p>
-              )}
+            <Button
+              disabled={!canOperate || exportMutation.isPending}
+              onClick={() => exportMutation.mutate()}
+            >
+              Generate Export
+            </Button>
+            <div className="space-y-2 text-sm">
+              {(exports.data?.items ?? []).slice(0, 5).map((e) => (
+                <div key={e.id} className="flex justify-between rounded border border-border px-3 py-2">
+                  <span>
+                    #{e.id} · {e.format} · {e.row_count} rows
+                  </span>
+                  <button
+                    type="button"
+                    className="text-primary hover:underline"
+                    onClick={() =>
+                      exportApi.download(e.id, e.format).catch((err) => toast.error(getErrorMessage(err)))
+                    }
+                  >
+                    Download
+                  </button>
+                </div>
+              ))}
             </div>
-          )}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Upload className="h-4 w-4" /> Import
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Upload CSV, XLSX, or JSON. Matching website / maps URL / email / phone merges into
+              existing records instead of creating duplicates.
+            </p>
+            <input
+              type="file"
+              accept=".csv,.json,.xlsx,.xls"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+            <Button
+              disabled={!canOperate || !file || importMutation.isPending}
+              onClick={() => importMutation.mutate()}
+            >
+              {importMutation.isPending ? "Importing…" : "Import File"}
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

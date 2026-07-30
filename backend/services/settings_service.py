@@ -25,7 +25,7 @@ DEFAULT_SETTINGS: dict[str, dict[str, Any]] = {
         "statement_timeout_ms": 30000,
     },
     "worker": {
-        "max_workers": 4,
+        "max_workers": 5,
         "queue_name": "discovery",
         "retry_attempts": 3,
         "retry_backoff_seconds": 30,
@@ -34,14 +34,29 @@ DEFAULT_SETTINGS: dict[str, dict[str, Any]] = {
         "default_concurrency": 10,
         "default_max_results": 100,
         "timeout_seconds": 30,
-        "rate_limit_per_minute": 60,
+        "rate_limit_per_minute": 30,
         "user_agent": "EducationLeadDiscoveryBot/1.0",
         "respect_robots_txt": True,
+        "min_delay_ms": 800,
+        "max_delay_ms": 2500,
     },
     "export": {
         "default_format": "csv",
         "max_rows": 100000,
         "include_enrichment": False,
+    },
+    "import": {
+        "default_format": "csv",
+        "dedupe_on_import": True,
+        "merge_duplicates": True,
+    },
+    "logging": {
+        "level": "INFO",
+        "retain_days": 30,
+    },
+    "redis": {
+        "url": "redis://localhost:6379/0",
+        "cache_ttl_seconds": 300,
     },
     "api_keys": {
         "google_maps_api_key": "",
@@ -75,6 +90,9 @@ class SettingsService:
             "worker": {},
             "scraping": {},
             "export": {},
+            "import": {},
+            "logging": {},
+            "redis": {},
             "api_keys": {},
         }
         for row in rows:
@@ -82,11 +100,11 @@ class SettingsService:
             raw = row.value.get("value") if isinstance(row.value, dict) else row.value
             if row.category in payload:
                 payload[row.category][short_key] = raw
-        return SettingsResponse(**payload)
+        return SettingsResponse.model_validate(payload)
 
     async def update_settings(self, data: SettingsUpdate) -> SettingsResponse:
-        for category in ("database", "worker", "scraping", "export", "api_keys"):
-            section = getattr(data, category)
+        mapping = data.model_dump(exclude_unset=True, by_alias=True)
+        for category, section in mapping.items():
             if not section:
                 continue
             for key, value in section.items():

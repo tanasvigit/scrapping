@@ -56,7 +56,12 @@ class SettingsResponse(BaseModel):
     worker: dict[str, Any] = Field(default_factory=dict)
     scraping: dict[str, Any] = Field(default_factory=dict)
     export: dict[str, Any] = Field(default_factory=dict)
+    import_: dict[str, Any] = Field(default_factory=dict, alias="import")
+    logging: dict[str, Any] = Field(default_factory=dict)
+    redis: dict[str, Any] = Field(default_factory=dict)
     api_keys: dict[str, Any] = Field(default_factory=dict)
+
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class SettingsUpdate(BaseModel):
@@ -64,7 +69,12 @@ class SettingsUpdate(BaseModel):
     worker: Optional[dict[str, Any]] = None
     scraping: Optional[dict[str, Any]] = None
     export: Optional[dict[str, Any]] = None
+    import_: Optional[dict[str, Any]] = Field(default=None, alias="import")
+    logging: Optional[dict[str, Any]] = None
+    redis: Optional[dict[str, Any]] = None
     api_keys: Optional[dict[str, Any]] = None
+
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class LogResponse(BaseModel):

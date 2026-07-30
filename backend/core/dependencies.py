@@ -69,6 +69,10 @@ def require_roles(*roles: UserRole):
 
 
 AdminUser = Annotated[TokenPayload, Depends(require_roles(UserRole.ADMIN))]
+ManagerUser = Annotated[
+    TokenPayload, Depends(require_roles(UserRole.ADMIN, UserRole.MANAGER))
+]
 OperatorUser = Annotated[
-    TokenPayload, Depends(require_roles(UserRole.ADMIN, UserRole.OPERATOR))
+    TokenPayload,
+    Depends(require_roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.OPERATOR)),
 ]

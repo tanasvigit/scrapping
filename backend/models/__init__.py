@@ -4,6 +4,13 @@ from models.discovery_job import DiscoveryJob, JobStatus
 from models.setting import AppSetting
 from models.log import AppLog, LogCategory, LogLevel
 from models.export_job import ExportJob
+from models.enterprise import (
+    Notification,
+    ScheduledJob,
+    AuditLog,
+    BackupRecord,
+    LeadHistory,
+)
 
 __all__ = [
     "User",
@@ -18,4 +25,9 @@ __all__ = [
     "LogCategory",
     "LogLevel",
     "ExportJob",
+    "Notification",
+    "ScheduledJob",
+    "AuditLog",
+    "BackupRecord",
+    "LeadHistory",
 ]

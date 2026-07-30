@@ -82,8 +82,28 @@ services:
         condition: service_healthy
       api:
         condition: service_started
-    # concurrency via DEFAULT_CONCURRENCY — each slot is an independent worker loop
     command: python -m workers.runner
+    restart: unless-stopped
+
+  scheduler:
+    build: ./backend
+    container_name: education_leads_scheduler
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/education_leads
+      DATABASE_URL_SYNC: postgresql://postgres:postgres@postgres:5432/education_leads
+      REDIS_URL: redis://redis:6379/0
+      LOG_DIR: logs
+    volumes:
+      - ./backend:/app
+      - api_logs:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_started
+    command: python -m workers.scheduler
     restart: unless-stopped
 
 volumes:

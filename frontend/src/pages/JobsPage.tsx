@@ -86,6 +86,15 @@ export function JobsPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-display font-semibold">{job.name}</h3>
                   <Badge variant={statusBadgeVariant(job.status)}>{job.status}</Badge>
+                  {(job.status === "running" || job.status === "pending") && (
+                    <Badge variant="info" className="gap-1.5">
+                      <span className="relative flex h-1.5 w-1.5">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-75" />
+                        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-sky-500" />
+                      </span>
+                      Scraping in progress
+                    </Badge>
+                  )}
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {job.keywords} · {job.state || job.country} · max {job.max_results} · concurrency{" "}
