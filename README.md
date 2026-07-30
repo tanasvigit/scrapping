@@ -62,6 +62,25 @@ cp deploy/.env.example .env   # set JWT_SECRET_KEY + DB password
 docker compose -f deploy/docker-compose.prod.yml --env-file .env up -d --build
 ```
 
+## Docker Hub (run on another system)
+
+```powershell
+# 1) Login once
+docker login
+
+# 2) Build and push your app images
+.\scripts\push-images.ps1 <dockerhub-username> <tag>
+# example: .\scripts\push-images.ps1 tarun123 v1
+```
+
+On the target machine:
+
+```bash
+cp deploy/.env.example .env
+# set JWT_SECRET_KEY, POSTGRES_PASSWORD, DOCKERHUB_USERNAME, IMAGE_TAG
+docker compose -f deploy/docker-compose.hub.yml --env-file .env up -d
+```
+
 ## Modules
 
 Dashboard · Lead Discovery · Scraping Jobs · Results · Export/Import · Analytics · Monitoring · Settings · Logs · Notifications
