@@ -1,0 +1,93 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: education_leads_db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: education_leads
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d education_leads"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: education_leads_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./backend
+    container_name: education_leads_api
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/education_leads
+      DATABASE_URL_SYNC: postgresql://postgres:postgres@postgres:5432/education_leads
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET_KEY: dev-secret-change-in-production-education-leads-2026
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3000
+      LOG_DIR: logs
+      EXPORT_DIR: exports
+      AUTO_CRAWL_INDIA: "true"
+      ENRICHMENT_ENABLED: "true"
+    volumes:
+      - ./backend:/app
+      - api_logs:/app/logs
+      - api_exports:/app/exports
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: >
+      sh -c "python seed.py &&
+             uvicorn main:app --host 0.0.0.0 --port 8000 --reload"
+
+  worker:
+    build: ./backend
+    container_name: education_leads_worker
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/education_leads
+      DATABASE_URL_SYNC: postgresql://postgres:postgres@postgres:5432/education_leads
+      REDIS_URL: redis://redis:6379/0
+      WORKER_ID: worker-1
+      DEFAULT_CONCURRENCY: "5"
+      PLAYWRIGHT_HEADLESS: "true"
+      SCRAPE_RATE_LIMIT_PER_MINUTE: "20"
+      SCRAPE_RESPECT_ROBOTS: "true"
+      ENRICHMENT_ENABLED: "true"
+      AUTO_CRAWL_INDIA: "true"
+      LOG_DIR: logs
+    volumes:
+      - ./backend:/app
+      - api_logs:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_started
+    # concurrency via DEFAULT_CONCURRENCY — each slot is an independent worker loop
+    command: python -m workers.runner
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  api_logs:
+  api_exports:
